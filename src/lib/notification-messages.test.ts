@@ -7,8 +7,8 @@ import {
 
 describe("formatIqdAmount", () => {
   it("formats whole amounts with thousands separators", () => {
-    expect(formatIqdAmount(341000)).toBe("341,000");
-    expect(formatIqdAmount("250000.00")).toBe("250,000");
+    expect(formatIqdAmount(341000)).toBe("341.000");
+    expect(formatIqdAmount("250000.00")).toBe("250.000");
     expect(formatIqdAmount(0)).toBe("0");
   });
 });

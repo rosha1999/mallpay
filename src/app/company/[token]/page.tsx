@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { phoneNumberSchema } from "@/lib/phone";
+import {
+  formatMoney,
+  formatMoneyInput,
+  parseMoneyInput,
+} from "@/lib/money";
 
 type MallOption = { id: string; name: string };
 type Info = {
@@ -75,7 +80,7 @@ export default function PublicCompanyPage() {
           idempotencyKey.current = saved.key;
           restoredFromPending = true;
           setPhone(saved.phone);
-          setAmount(saved.amount);
+          setAmount(formatMoney(saved.amount));
           if (savedCompanyName) setCompanyName(savedCompanyName);
           if (typeof saved.mallId === "string") setMallId(saved.mallId);
           else if (savedCompanyName) setLegacyMallRetry(true);
@@ -142,7 +147,12 @@ export default function PublicCompanyPage() {
       return;
     }
 
-    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+    const rawAmount = parseMoneyInput(amount);
+    if (
+      !rawAmount ||
+      !Number.isFinite(Number(rawAmount)) ||
+      Number(rawAmount) <= 0
+    ) {
       setError("أدخل مبلغاً صحيحاً أكبر من صفر.");
       return;
     }
@@ -156,7 +166,7 @@ export default function PublicCompanyPage() {
         JSON.stringify({
           key: idempotencyKey.current,
           phone: normalizedPhone.data,
-          amount,
+          amount: rawAmount,
           note: note.trim(),
           ...(info.company ? {} : { companyName: companyName.trim() }),
           ...(info.company ? {} : { mallId }),
@@ -179,7 +189,7 @@ export default function PublicCompanyPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             phone: normalizedPhone.data,
-            amount,
+            amount: rawAmount,
             note: note.trim() || undefined,
             ...(info.company ? {} : { companyName: companyName.trim() }),
             ...(info.company ? {} : { mallId }),
@@ -386,13 +396,12 @@ export default function PublicCompanyPage() {
                 <input
                   id="request-amount"
                   required
-                  type="number"
-                  min="0.01"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   disabled={busy || retryLocked}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="أدخل المبلغ"
+                  onChange={(e) => setAmount(formatMoneyInput(e.target.value))}
+                  placeholder="أدخل المبلغ، مثال: 1.000.000"
                 />
               </div>
 

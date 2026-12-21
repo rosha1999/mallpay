@@ -7,7 +7,14 @@ import {
   formatBaghdadDateTime,
   todayInBaghdad,
 } from "@/lib/dates";
-import { fromCents, remainingBalanceCents, toCents } from "@/lib/money";
+import {
+  formatMoney,
+  formatMoneyInput,
+  fromCents,
+  parseMoneyInput,
+  remainingBalanceCents,
+  toCents,
+} from "@/lib/money";
 import { shouldRotatePaymentKey } from "@/lib/payment-retry";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
 
@@ -133,7 +140,7 @@ export default function Payments() {
       ) ?? 0n)
     : 0n;
   const remaining = fromCents(remainingCents);
-  const payAmountCents = toCents(payAmount);
+  const payAmountCents = toCents(parseMoneyInput(payAmount));
   const paymentModalRef = useModalFocus(Boolean(payRow), () => setPayRow(null));
   const scheduleModalRef = useModalFocus(Boolean(selected), () =>
     setSelected(null),
@@ -209,8 +216,7 @@ export default function Payments() {
     };
   }, []);
 
-  const money = (value: string | number) =>
-    `${new Intl.NumberFormat("ar-IQ", { maximumFractionDigits: 2 }).format(Number(value))} د.ع`;
+  const money = (value: string | number) => `${formatMoney(value)} د.ع`;
   const paidAmount = (row: Row) =>
     row.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
 
@@ -249,7 +255,7 @@ export default function Payments() {
       paymentKeyRef.current = saved.key;
       setPaymentRequestId(row.id);
       setPaymentKey(saved.key);
-      setPayAmount(saved.amount);
+      setPayAmount(formatMoney(saved.amount));
       setPayMethod(saved.method);
       setPayNotes(saved.notes);
       setRetryLocked("attempted" in saved && saved.attempted === true);
@@ -331,7 +337,7 @@ export default function Payments() {
     persistPaymentDraft(
       payRow.id,
       paymentKeyRef.current,
-      payAmount,
+      parseMoneyInput(payAmount),
       payMethod,
       payNotes,
       true,
@@ -343,7 +349,7 @@ export default function Payments() {
         body: JSON.stringify({
           requestId: payRow.id,
           idempotencyKey: paymentKey,
-          amount: payAmount,
+          amount: parseMoneyInput(payAmount),
           method: payMethod,
           notes: payNotes || undefined,
         }),
@@ -358,7 +364,7 @@ export default function Payments() {
           persistPaymentDraft(
             payRow.id,
             nextKey,
-            payAmount,
+            parseMoneyInput(payAmount),
             payMethod,
             payNotes,
           );
@@ -726,18 +732,18 @@ export default function Payments() {
                   <label htmlFor="payment-amount">مبلغ الدفعة (د.ع)</label>
                   <input
                     id="payment-amount"
-                    type="number"
-                    min="0.01"
-                    max={remaining}
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="مثال: 1.000.000"
                     value={payAmount}
                     disabled={retryLocked}
                     onChange={(event) => {
-                      setPayAmount(event.target.value);
+                      const formatted = formatMoneyInput(event.target.value);
+                      setPayAmount(formatted);
                       persistPaymentDraft(
                         payRow.id,
                         paymentKeyRef.current,
-                        event.target.value,
+                        parseMoneyInput(formatted),
                         payMethod,
                         payNotes,
                       );
@@ -756,7 +762,7 @@ export default function Payments() {
                       persistPaymentDraft(
                         payRow.id,
                         paymentKeyRef.current,
-                        payAmount,
+                        parseMoneyInput(payAmount),
                         event.target.value,
                         payNotes,
                       );
@@ -779,7 +785,7 @@ export default function Payments() {
                       persistPaymentDraft(
                         payRow.id,
                         paymentKeyRef.current,
-                        payAmount,
+                        parseMoneyInput(payAmount),
                         payMethod,
                         event.target.value,
                       );

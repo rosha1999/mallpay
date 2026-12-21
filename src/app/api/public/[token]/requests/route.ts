@@ -10,7 +10,7 @@ import {
 } from "@/lib/http";
 import { payloadFingerprint } from "@/lib/idempotency";
 import { clientIdentifier, consumeRateLimit } from "@/lib/rate-limit";
-import { moneyAmountSchema, toCents } from "@/lib/money";
+import { formatMoney, moneyAmountSchema, toCents } from "@/lib/money";
 import { phoneNumberSchema } from "@/lib/phone";
 import { formatBaghdadDate } from "@/lib/dates";
 
@@ -416,7 +416,7 @@ export async function POST(
               channel: "EMAIL" as const,
               deliveryStatus: "QUEUED" as const,
               recipient: admin.email,
-              message: `وصل طلب تسديد جديد من ${companyName}. رقم الطلب ${paymentRequest.reference}، المبلغ ${data.amount} د.ع.`,
+              message: `وصل طلب تسديد جديد من ${companyName}. رقم الطلب ${paymentRequest.reference}، المبلغ ${formatMoney(data.amount)} د.ع.`,
               dedupeKey: `request:${paymentRequest.id}:email:${admin.id}:received`,
             },
           ]),

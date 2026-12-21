@@ -3,10 +3,9 @@ import type { Prisma } from "@prisma/client";
 import { formatBaghdadDate } from "@/lib/dates";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
 import { sortRequestsForDashboard } from "@/lib/request-order";
+import { formatMoney } from "@/lib/money";
 export const dynamic = "force-dynamic";
-const money = (n: number) =>
-  new Intl.NumberFormat("ar-IQ", { maximumFractionDigits: 2 }).format(n) +
-  " د.ع";
+const money = (n: number) => `${formatMoney(n)} د.ع`;
 const latestFor = (where: Prisma.PaymentRequestWhereInput) =>
   prisma.paymentRequest.findMany({
     where,

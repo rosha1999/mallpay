@@ -7,7 +7,7 @@ import {
   readJsonBody,
   requireAdminMutation,
 } from "@/lib/http";
-import { moneyAmountSchema, toCents } from "@/lib/money";
+import { formatMoney, moneyAmountSchema, toCents } from "@/lib/money";
 import { normalizePhoneNumber } from "@/lib/phone";
 import { after } from "next/server";
 import { runNotificationDispatch } from "@/lib/notification-dispatch";
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
               channel: "EMAIL",
               deliveryStatus: "QUEUED",
               recipient: paymentRequest.company.email,
-              message: `تم تسجيل دفعة ${data.amount} د.ع لطلب ${paymentRequest.reference} في ${paymentRequest.company?.name ?? paymentRequest.companyName ?? "الشركة"}.`,
+              message: `تم تسجيل دفعة ${formatMoney(data.amount)} د.ع لطلب ${paymentRequest.reference} في ${paymentRequest.company?.name ?? paymentRequest.companyName ?? "الشركة"}.`,
               dedupeKey: `payment:${created.id}:receipt`,
             },
           });

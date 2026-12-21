@@ -6,11 +6,13 @@
 // received in full, and speaks in the mall's name — its wording was also
 // dictated by the owner.
 
+import { formatMoney } from "./money";
+
 export function formatIqdAmount(value: unknown): string {
   const numeric =
     typeof value === "number" ? value : Number(String(value ?? ""));
   if (!Number.isFinite(numeric)) return String(value ?? "");
-  return Math.round(numeric).toLocaleString("en-US");
+  return formatMoney(Math.round(numeric));
 }
 
 export type AppointmentMessageInput = {

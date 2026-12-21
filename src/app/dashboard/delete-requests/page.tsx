@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatBaghdadDateTime } from "@/lib/dates";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
+import { formatMoney } from "@/lib/money";
 
 type Row = {
   id: string;
@@ -31,9 +32,7 @@ const statuses = [
   ["CANCELLED", "ملغى"],
 ] as const;
 
-const money = (n: number) =>
-  new Intl.NumberFormat("ar-IQ", { maximumFractionDigits: 2 }).format(n) +
-  " د.ع";
+const money = (n: number) => `${formatMoney(n)} د.ع`;
 
 type Gate = "checking" | "locked" | "unlocked";
 
