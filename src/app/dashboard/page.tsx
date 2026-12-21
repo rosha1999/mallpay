@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { formatBaghdadDate } from "@/lib/dates";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
+import { sortRequestsForDashboard } from "@/lib/request-order";
 export const dynamic = "force-dynamic";
 const money = (n: number) =>
   new Intl.NumberFormat("ar-IQ", { maximumFractionDigits: 2 }).format(n) +
@@ -12,6 +13,16 @@ const latestFor = (where: Prisma.PaymentRequestWhereInput) =>
     orderBy: { createdAt: "desc" },
     include: { company: true, mall: true },
   });
+// الطلبات الجديدة باللوحة الرئيسية: «الرياح والقواس» مثبتة بالأعلى دائماً،
+// وبعدها القديم فوق والجديد جوه.
+const pendingFor = async (where: Prisma.PaymentRequestWhereInput) =>
+  sortRequestsForDashboard(
+    await prisma.paymentRequest.findMany({
+      where,
+      orderBy: { createdAt: "asc" },
+      include: { company: true, mall: true },
+    }),
+  );
 type RequestRow = Awaited<ReturnType<typeof latestFor>>[number];
 type RequestGroup = {
   key: string;
@@ -92,9 +103,9 @@ export default async function Dashboard() {
   if (mallList.length) {
     const [perMall, unassigned] = await Promise.all([
       Promise.all(
-        mallList.map((m) => latestFor({ mallId: m.id, status: "PENDING" })),
+        mallList.map((m) => pendingFor({ mallId: m.id, status: "PENDING" })),
       ),
-      latestFor({ mallId: null, status: "PENDING" }),
+      pendingFor({ mallId: null, status: "PENDING" }),
     ]);
     groups = mallList.map((m, i) => ({
       key: m.id,
@@ -116,8 +127,8 @@ export default async function Dashboard() {
     groups = [
       {
         key: "all",
-        title: "أحدث طلبات التسديد",
-        rows: await latestFor({ status: "PENDING" }),
+        title: "طلبات التسديد الجديدة",
+        rows: await pendingFor({ status: "PENDING" }),
         showMall: true,
         emptyText: "لا توجد طلبات جديدة حتى الآن",
       },

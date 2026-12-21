@@ -376,7 +376,7 @@ export default function PublicCompanyPage() {
                   disabled={busy || retryLocked}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="07XXXXXXXXX"
+                  placeholder="اكتب رقم واتساب حصراً"
                   inputMode="tel"
                 />
               </div>

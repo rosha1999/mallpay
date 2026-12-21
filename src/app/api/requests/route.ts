@@ -13,6 +13,7 @@ import { payloadFingerprint } from "@/lib/idempotency";
 import { normalizePhoneNumber } from "@/lib/phone";
 import { appointmentNotificationMessage } from "@/lib/notification-messages";
 import { futureAppointmentAtSchema } from "@/lib/appointments";
+import { sortRequestsForDashboard } from "@/lib/request-order";
 
 const schema = z.object({
   companyId: z.string().min(1),
@@ -109,6 +110,37 @@ export async function GET(request: NextRequest) {
   const total = await prisma.paymentRequest.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(requestedPage, pageCount);
+
+  // قائمة الطلبات الجديدة فقط: «الرياح والقواس» مثبتة بالأعلى دائماً،
+  // وبعدها القديم فوق والجديد جوه. الفرز يصير قبل تقطيع الصفحات
+  // حتى لا يختفي طلب مثبت خارج الصفحة الأولى.
+  // تبويبات المدفوعات/المستلمة تبقى بترتيبها الحالي (الأحدث أولاً).
+  if (statusList.length === 1 && statusList[0] === "PENDING") {
+    const ordering = await prisma.paymentRequest.findMany({
+      where,
+      select: {
+        id: true,
+        createdAt: true,
+        companyName: true,
+        company: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    const pageIds = sortRequestsForDashboard(ordering)
+      .slice((page - 1) * pageSize, page * pageSize)
+      .map((row) => row.id);
+    const pageRows = await prisma.paymentRequest.findMany({
+      where: { id: { in: pageIds } },
+      include: { company: true, mall: true, payments: true },
+    });
+    const rowsById = new Map(pageRows.map((row) => [row.id, row]));
+    const rows = pageIds.flatMap((id) => {
+      const row = rowsById.get(id);
+      return row ? [row] : [];
+    });
+    return NextResponse.json({ rows, total, page, pageCount });
+  }
+
   const rows = await prisma.paymentRequest.findMany({
     where,
     include: { company: true, mall: true, payments: true },
