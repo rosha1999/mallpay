@@ -106,3 +106,29 @@ export function formatBaghdadDate(value: string | Date): string {
     dateStyle: "medium",
   }).format(new Date(value));
 }
+
+// عمر الطلب منذ إرساله (createdAt) بأيام تقويمية بتوقيت بغداد:
+// اليوم، قبل يوم، قبل يومين، قبل 3 أيام ... قبل أسبوع،
+// وبعد الأسبوع تاريخ الإرسال نفسه مثل 14/12/2026.
+export function formatBaghdadRequestAge(
+  value: string | Date,
+  now: string | Date = new Date(),
+): string {
+  const sent = value instanceof Date ? value : new Date(value);
+  const current = now instanceof Date ? now : new Date(now);
+  if (!Number.isFinite(sent.getTime()) || !Number.isFinite(current.getTime()))
+    return "";
+  const sentParts = zonedParts(sent);
+  const currentParts = zonedParts(current);
+  const dayNumber = (parts: { year: number; month: number; day: number }) =>
+    Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000;
+  const ageInDays = dayNumber(currentParts) - dayNumber(sentParts);
+  if (ageInDays <= 0) return "اليوم";
+  if (ageInDays === 1) return "قبل يوم";
+  if (ageInDays === 2) return "قبل يومين";
+  if (ageInDays < 7) return `قبل ${ageInDays} أيام`;
+  if (ageInDays === 7) return "قبل أسبوع";
+  const day = String(sentParts.day).padStart(2, "0");
+  const month = String(sentParts.month).padStart(2, "0");
+  return `${day}/${month}/${sentParts.year}`;
+}

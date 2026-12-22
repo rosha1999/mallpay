@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { formatBaghdadDate } from "@/lib/dates";
+import { formatBaghdadDate, formatBaghdadRequestAge } from "@/lib/dates";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
 import { sortRequestsForDashboard } from "@/lib/request-order";
 import { formatMoney } from "@/lib/money";
@@ -53,7 +53,12 @@ function RequestsPanel({ group }: { group: RequestGroup }) {
           <tbody>
             {group.rows.map((r) => (
               <tr key={r.id} className={`status-${r.status.toLowerCase()}`}>
-                <td>{r.companyName ?? r.company?.name ?? "غير محدد"}</td>
+                <td>
+                  {r.companyName ?? r.company?.name ?? "غير محدد"}
+                  <div className="muted" style={{ fontSize: 11 }}>
+                    اندز {formatBaghdadRequestAge(r.createdAt)}
+                  </div>
+                </td>
                 {group.showMall && <td>{r.mall?.name ?? "غير محدد"}</td>}
                 <td>{money(Number(r.amount))}</td>
                 <td>

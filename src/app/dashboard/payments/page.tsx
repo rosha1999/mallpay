@@ -5,6 +5,7 @@ import {
   dateTimeInputFromIso,
   dateTimeToIsoInBaghdad,
   formatBaghdadDateTime,
+  formatBaghdadRequestAge,
   todayInBaghdad,
 } from "@/lib/dates";
 import {
@@ -24,6 +25,7 @@ type Row = {
   amount: string;
   dueAt: string | null;
   appointmentAt: string | null;
+  createdAt: string;
   note: string | null;
   representativeName: string | null;
   representativePhone: string | null;
@@ -429,7 +431,12 @@ export default function Payments() {
         key={row.id}
         className={`status-${row.status.toLowerCase()}`}
       >
-        <td>{row.reference.slice(0, 8)}</td>
+        <td>
+          {row.reference.slice(0, 8)}
+          <div className="muted" style={{ fontSize: 11 }}>
+            اندز {formatBaghdadRequestAge(row.createdAt)}
+          </div>
+        </td>
         <td>
           <span className="company-name">{row.companyName ?? row.company?.name ?? "غير محدد"}</span>
         </td>

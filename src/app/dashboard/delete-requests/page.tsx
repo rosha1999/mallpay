@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatBaghdadDateTime } from "@/lib/dates";
+import {
+  formatBaghdadDateTime,
+  formatBaghdadRequestAge,
+} from "@/lib/dates";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
 import { formatMoney } from "@/lib/money";
 
@@ -279,7 +282,7 @@ export default function DeleteRequestsPage() {
                   <td>
                     <RequestStatusBadge status={row.status} />
                   </td>
-                  <td>{formatBaghdadDateTime(row.createdAt)}</td>
+                  <td>{formatBaghdadRequestAge(row.createdAt)}</td>
                   <td>
                     <button
                       type="button"
