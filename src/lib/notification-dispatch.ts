@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { normalizePhoneNumber } from "@/lib/phone";
 import { whatsappApiConfig, whatsappMessagePayload } from "@/lib/whatsapp";
@@ -222,4 +223,23 @@ export async function runNotificationDispatch(): Promise<NotificationDispatchSum
     skipped,
     recovered: recovered.count,
   };
+}
+
+// Best-effort immediate send after the response; the dispatch endpoint
+// stays the retry path. after() throws synchronously when called outside
+// a request scope (e.g. a route handler invoked directly in tests), and
+// that must never turn an already-committed save into a 500 — the queued
+// notification remains available to the dispatch endpoint either way.
+export function queueNotificationDispatch(): void {
+  try {
+    after(async () => {
+      try {
+        await runNotificationDispatch();
+      } catch {
+        // Queued notifications remain available to the dispatch endpoint.
+      }
+    });
+  } catch {
+    // No active request scope; the dispatch endpoint will send it.
+  }
 }

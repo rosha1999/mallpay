@@ -8,8 +8,7 @@ import {
 } from "@/lib/http";
 import { normalizePhoneNumber } from "@/lib/phone";
 import { futureAppointmentAtSchema } from "@/lib/appointments";
-import { after } from "next/server";
-import { runNotificationDispatch } from "@/lib/notification-dispatch";
+import { queueNotificationDispatch } from "@/lib/notification-dispatch";
 import { openWaConfig } from "@/lib/openwa";
 import { whatsappApiConfig } from "@/lib/whatsapp";
 import { appointmentNotificationMessage } from "@/lib/notification-messages";
@@ -140,14 +139,7 @@ export async function PATCH(
       return { request: updated, queuedWhatsapp: Boolean(recipient), queuedEmail: Boolean(existing.company?.email) };
     });
     if (result.queuedWhatsapp || result.queuedEmail) {
-      // Best-effort immediate send; the dispatch endpoint stays the retry path.
-      after(async () => {
-        try {
-          await runNotificationDispatch();
-        } catch {
-          // Queued notifications remain available to the dispatch endpoint.
-        }
-      });
+      queueNotificationDispatch();
     }
     const whatsappReady = Boolean(openWaConfig() || whatsappApiConfig());
     return NextResponse.json({

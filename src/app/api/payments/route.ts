@@ -9,8 +9,7 @@ import {
 } from "@/lib/http";
 import { formatMoney, moneyAmountSchema, toCents } from "@/lib/money";
 import { normalizePhoneNumber } from "@/lib/phone";
-import { after } from "next/server";
-import { runNotificationDispatch } from "@/lib/notification-dispatch";
+import { queueNotificationDispatch } from "@/lib/notification-dispatch";
 import { thankYouNotificationMessage } from "@/lib/notification-messages";
 
 const schema = z.object({
@@ -178,14 +177,7 @@ export async function POST(request: NextRequest) {
     );
 
     if (result.queuedThankyou) {
-      // Best-effort immediate send; the dispatch endpoint stays the retry path.
-      after(async () => {
-        try {
-          await runNotificationDispatch();
-        } catch {
-          // Queued notifications remain available to the dispatch endpoint.
-        }
-      });
+      queueNotificationDispatch();
     }
     return NextResponse.json(result.payment, { status: 201 });
   } catch (error) {
