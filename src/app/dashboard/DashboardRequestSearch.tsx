@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import RequestActions from "@/components/RequestActions";
 import RequestStatusBadge from "@/components/RequestStatusBadge";
 import { formatBaghdadDate, formatBaghdadRequestAge } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -11,8 +13,12 @@ export type DashboardRequestRow = {
   companyName: string | null;
   linkedCompanyName: string | null;
   mallName: string | null;
-  amount: number;
+  amount: string;
+  dueAt: string | null;
   appointmentAt: string | null;
+  note: string | null;
+  representativeNote: string | null;
+  payments: { amount: string }[];
   createdAt: string;
   status: string;
   representativeName: string | null;
@@ -27,14 +33,20 @@ export type DashboardRequestGroup = {
   emptyText: string;
 };
 
-const money = (n: number) => `${formatMoney(n)} د.ع`;
+const money = (n: string) => `${formatMoney(n)} د.ع`;
 
 function RequestsPanel({
   group,
   searching,
+  onChanged,
+  onNotice,
+  onError,
 }: {
   group: DashboardRequestGroup;
   searching: boolean;
+  onChanged: () => void;
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
 }) {
   // أثناء البحث يظهر عمود المول دائماً حتى تطلع تفاصيل الطلب كاملة
   const showMall = group.showMall || searching;
@@ -55,6 +67,7 @@ function RequestsPanel({
               <th>المبلغ</th>
               <th>الموعد</th>
               <th>الحالة</th>
+              <th>الإجراء</th>
             </tr>
           </thead>
           <tbody>
@@ -83,12 +96,31 @@ function RequestsPanel({
                 <td>
                   <RequestStatusBadge status={r.status} />
                 </td>
+                <td>
+                  <RequestActions
+                    row={{
+                      id: r.id,
+                      companyLabel:
+                        r.companyName ?? r.linkedCompanyName ?? "غير محدد",
+                      amount: r.amount,
+                      dueAt: r.dueAt,
+                      appointmentAt: r.appointmentAt,
+                      note: r.note,
+                      representativeNote: r.representativeNote,
+                      status: r.status,
+                      payments: r.payments,
+                    }}
+                    onChanged={onChanged}
+                    onNotice={onNotice}
+                    onError={onError}
+                  />
+                </td>
               </tr>
             ))}
             {!group.rows.length && (
               <tr>
                 <td
-                  colSpan={showMall ? 5 : 4}
+                  colSpan={showMall ? 6 : 5}
                   style={{ textAlign: "center", padding: 30 }}
                 >
                   {group.emptyText}
@@ -111,8 +143,22 @@ export default function DashboardRequestSearch({
   archiveGroups: DashboardRequestGroup[];
   children: ReactNode;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
   const searching = query.trim().length > 0;
+  // تحديث بيانات اللوحة بعد أي إجراء مع بقاء نص البحث كما هو،
+  // حتى يبقى الطلب ظاهراً بنتيجة البحث بحالته الجديدة.
+  const handleChanged = () => router.refresh();
+  const handleNotice = (message: string) => {
+    setNotice(message);
+    setError("");
+  };
+  const handleError = (message: string) => {
+    setError(message);
+    if (message) setNotice("");
+  };
 
   const filterGroups = (list: DashboardRequestGroup[]) =>
     list
@@ -179,6 +225,16 @@ export default function DashboardRequestSearch({
               : `طلعت ${resultCount} طلبات مطابقة`}
           </div>
         )}
+        {notice && (
+          <p className="muted" role="status" style={{ marginTop: 8 }}>
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p className="error" role="alert" style={{ marginTop: 8 }}>
+            {error}
+          </p>
+        )}
       </section>
       {noResults ? (
         <section
@@ -204,7 +260,14 @@ export default function DashboardRequestSearch({
           <div className="layout2">
             <div className="mallgrid">
               {visibleGroups.map((g) => (
-                <RequestsPanel key={g.key} group={g} searching={searching} />
+                <RequestsPanel
+                  key={g.key}
+                  group={g}
+                  searching={searching}
+                  onChanged={handleChanged}
+                  onNotice={handleNotice}
+                  onError={handleError}
+                />
               ))}
             </div>
             {children}
@@ -212,7 +275,14 @@ export default function DashboardRequestSearch({
           {visibleArchiveGroups.length > 0 && (
             <div className="mallgrid" style={{ marginTop: 16 }}>
               {visibleArchiveGroups.map((g) => (
-                <RequestsPanel key={g.key} group={g} searching={searching} />
+                <RequestsPanel
+                  key={g.key}
+                  group={g}
+                  searching={searching}
+                  onChanged={handleChanged}
+                  onNotice={handleNotice}
+                  onError={handleError}
+                />
               ))}
             </div>
           )}

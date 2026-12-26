@@ -12,7 +12,11 @@ const latestFor = (where: Prisma.PaymentRequestWhereInput) =>
   prisma.paymentRequest.findMany({
     where,
     orderBy: { createdAt: "desc" },
-    include: { company: true, mall: true },
+    include: {
+      company: true,
+      mall: true,
+      payments: { select: { amount: true } },
+    },
   });
 // الطلبات الجديدة باللوحة الرئيسية: «الرياح والقواس» مثبتة بالأعلى دائماً،
 // وبعدها القديم فوق والجديد جوه.
@@ -21,7 +25,11 @@ const pendingFor = async (where: Prisma.PaymentRequestWhereInput) =>
     await prisma.paymentRequest.findMany({
       where,
       orderBy: { createdAt: "asc" },
-      include: { company: true, mall: true },
+      include: {
+        company: true,
+        mall: true,
+        payments: { select: { amount: true } },
+      },
     }),
   );
 type RequestRow = Awaited<ReturnType<typeof latestFor>>[number];
@@ -31,8 +39,14 @@ const toRow = (r: RequestRow): DashboardRequestRow => ({
   companyName: r.companyName,
   linkedCompanyName: r.company?.name ?? null,
   mallName: r.mall?.name ?? null,
-  amount: Number(r.amount),
+  amount: r.amount.toString(),
+  dueAt: r.dueAt?.toISOString() ?? null,
   appointmentAt: r.appointmentAt?.toISOString() ?? null,
+  note: r.note,
+  representativeNote: r.representativeNote,
+  payments: r.payments.map((payment) => ({
+    amount: payment.amount.toString(),
+  })),
   createdAt: r.createdAt.toISOString(),
   status: r.status,
   representativeName: r.representativeName,
