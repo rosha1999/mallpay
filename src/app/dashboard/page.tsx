@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { formatBaghdadDate, formatBaghdadRequestAge } from "@/lib/dates";
-import RequestStatusBadge from "@/components/RequestStatusBadge";
 import { sortRequestsForDashboard } from "@/lib/request-order";
+import DashboardRequestSearch, {
+  type DashboardRequestGroup,
+  type DashboardRequestRow,
+} from "./DashboardRequestSearch";
 import { formatMoney } from "@/lib/money";
 export const dynamic = "force-dynamic";
 const money = (n: number) => `${formatMoney(n)} د.ع`;
@@ -23,70 +25,32 @@ const pendingFor = async (where: Prisma.PaymentRequestWhereInput) =>
     }),
   );
 type RequestRow = Awaited<ReturnType<typeof latestFor>>[number];
-type RequestGroup = {
-  key: string;
-  title: string;
-  rows: RequestRow[];
-  showMall: boolean;
-  emptyText: string;
-};
-function RequestsPanel({ group }: { group: RequestGroup }) {
-  return (
-    <section className="panel">
-      <div className="panelhead">
-        <h2>{group.title}</h2>
-        <a className="btn secondary" href="/dashboard/requests">
-          عرض الكل
-        </a>
-      </div>
-      <div className="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>الشركة</th>
-              {group.showMall && <th>المول</th>}
-              <th>المبلغ</th>
-              <th>الموعد</th>
-              <th>الحالة</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.rows.map((r) => (
-              <tr key={r.id} className={`status-${r.status.toLowerCase()}`}>
-                <td>
-                  {r.companyName ?? r.company?.name ?? "غير محدد"}
-                  <div className="muted" style={{ fontSize: 11 }}>
-                    اندز {formatBaghdadRequestAge(r.createdAt)}
-                  </div>
-                </td>
-                {group.showMall && <td>{r.mall?.name ?? "غير محدد"}</td>}
-                <td>{money(Number(r.amount))}</td>
-                <td>
-                  {r.appointmentAt
-                    ? formatBaghdadDate(r.appointmentAt)
-                    : "بانتظار تحديد الموعد"}
-                </td>
-                <td>
-                  <RequestStatusBadge status={r.status} />
-                </td>
-              </tr>
-            ))}
-            {!group.rows.length && (
-              <tr>
-                <td
-                  colSpan={group.showMall ? 5 : 4}
-                  style={{ textAlign: "center", padding: 30 }}
-                >
-                  {group.emptyText}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
+// تحويل صف الطلب لبيانات بسيطة تمر لمكوّن البحث بالواجهة
+const toRow = (r: RequestRow): DashboardRequestRow => ({
+  id: r.id,
+  companyName: r.companyName,
+  linkedCompanyName: r.company?.name ?? null,
+  mallName: r.mall?.name ?? null,
+  amount: Number(r.amount),
+  appointmentAt: r.appointmentAt?.toISOString() ?? null,
+  createdAt: r.createdAt.toISOString(),
+  status: r.status,
+  representativeName: r.representativeName,
+  representativePhone: r.representativePhone,
+});
+const toGroup = (
+  key: string,
+  title: string,
+  rows: RequestRow[],
+  showMall: boolean,
+  emptyText: string,
+): DashboardRequestGroup => ({
+  key,
+  title,
+  rows: rows.map(toRow),
+  showMall,
+  emptyText,
+});
 export default async function Dashboard() {
   const [requests, companies, malls, payments, pending, mallList] =
     await Promise.all([
@@ -103,7 +67,7 @@ export default async function Dashboard() {
         select: { id: true, name: true },
       }),
     ]);
-  let groups: RequestGroup[];
+  let groups: DashboardRequestGroup[];
   if (mallList.length) {
     const [perMall, unassigned] = await Promise.all([
       Promise.all(
@@ -111,31 +75,35 @@ export default async function Dashboard() {
       ),
       pendingFor({ mallId: null, status: "PENDING" }),
     ]);
-    groups = mallList.map((m, i) => ({
-      key: m.id,
-      title: `طلبات ${m.name}`,
-      rows: perMall[i],
-      showMall: false,
-      emptyText: "لا توجد طلبات جديدة لهذا المول",
-    }));
+    groups = mallList.map((m, i) =>
+      toGroup(
+        m.id,
+        `طلبات ${m.name}`,
+        perMall[i],
+        false,
+        "لا توجد طلبات جديدة لهذا المول",
+      ),
+    );
     if (unassigned.length) {
-      groups.push({
-        key: "unassigned",
-        title: "طلبات بدون مول محدد",
-        rows: unassigned,
-        showMall: false,
-        emptyText: "لا توجد طلبات جديدة",
-      });
+      groups.push(
+        toGroup(
+          "unassigned",
+          "طلبات بدون مول محدد",
+          unassigned,
+          false,
+          "لا توجد طلبات جديدة",
+        ),
+      );
     }
   } else {
     groups = [
-      {
-        key: "all",
-        title: "طلبات التسديد الجديدة",
-        rows: await pendingFor({ status: "PENDING" }),
-        showMall: true,
-        emptyText: "لا توجد طلبات جديدة حتى الآن",
-      },
+      toGroup(
+        "all",
+        "طلبات التسديد الجديدة",
+        await pendingFor({ status: "PENDING" }),
+        true,
+        "لا توجد طلبات جديدة حتى الآن",
+      ),
     ];
   }
   const [completed, cancelled] = await Promise.all([
@@ -144,21 +112,21 @@ export default async function Dashboard() {
     }),
     latestFor({ status: { in: ["REJECTED", "CANCELLED"] } }),
   ]);
-  const archiveGroups: RequestGroup[] = [
-    {
-      key: "completed",
-      title: "الطلبات المكتملة",
-      rows: completed,
-      showMall: true,
-      emptyText: "لا توجد طلبات مكتملة حتى الآن",
-    },
-    {
-      key: "cancelled",
-      title: "الطلبات الملغية",
-      rows: cancelled,
-      showMall: true,
-      emptyText: "لا توجد طلبات ملغية حتى الآن",
-    },
+  const archiveGroups: DashboardRequestGroup[] = [
+    toGroup(
+      "completed",
+      "الطلبات المكتملة",
+      completed,
+      true,
+      "لا توجد طلبات مكتملة حتى الآن",
+    ),
+    toGroup(
+      "cancelled",
+      "الطلبات الملغية",
+      cancelled,
+      true,
+      "لا توجد طلبات ملغية حتى الآن",
+    ),
   ];
   const paid = Number(payments._sum.amount || 0),
     requested = Number(requests._sum.amount || 0);
@@ -205,12 +173,7 @@ export default async function Dashboard() {
           </div>
         </div>
       </section>
-      <div className="layout2">
-        <div className="mallgrid">
-          {groups.map((g) => (
-            <RequestsPanel key={g.key} group={g} />
-          ))}
-        </div>
+      <DashboardRequestSearch groups={groups} archiveGroups={archiveGroups}>
         <section className="panel">
           <div className="panelhead">
             <h2>إجراءات سريعة</h2>
@@ -259,12 +222,7 @@ export default async function Dashboard() {
             </div>
           </div>
         </section>
-      </div>
-      <div className="mallgrid" style={{ marginTop: 16 }}>
-        {archiveGroups.map((g) => (
-          <RequestsPanel key={g.key} group={g} />
-        ))}
-      </div>
+      </DashboardRequestSearch>
     </>
   );
 }
